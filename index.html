@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- Read-only experiment monitor. Last modified: 2026-12-14 -->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Expdash · Experiments</title>
+	<link rel="stylesheet" href="./style.css">
+	<script src="./ui.js" defer></script>
+</head>
+<body>
+	<header>
+		<div class="wrap flex">
+			<div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M6 19h5l3-10 4 14 3-9 2 5h3" fill="none" stroke="#eefcf8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>expdash</div>
+			<div role="status" id="sync">Connecting…</div>
+		</div>
+	</header>
+	<main class="wrap">
+		<div class="flex title">
+			<h1>Experiment monitor</h1>
+			<small id="cadence">Read only · snapshots every 2 min</small>
+		</div>
+		<div id="alert" role="alert"></div>
+		<div id="content" hidden>
+			<nav aria-label="Cluster" id="clusters"></nav>
+			<nav aria-label="Experiment state" id="metrics"></nav>
+			<section id="board" aria-label="Workload and blockers"></section>
+			<div class="flex tools">
+				<nav aria-label="View" id="tabs"></nav>
+				<input id="filter" aria-label="Filter by run, job or node" type="search" placeholder="Filter by run, job or node…" autocomplete="off">
+			</div>
+			<section id="rows" aria-label="Monitor results"></section>
+			<p id="help"></p>
+		</div>
+		<div class="empty" id="loading">Reading Slurm and experiment queues…</div>
+	</main>
+</body>
+</html>

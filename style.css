@@ -1,0 +1,134 @@
+/* Expdash layout and system color themes. Last modified: 2026-12-14 */
+:root {
+	--bg:#f5f7f8; --paper:#fff; --text:#162c37; --soft:#556977; --line:#dce4e8;
+	--accent:#08765f; --tint:#e0f5ee; --blue:#17639d; --warn:#995015; --wash:#fff2dd;
+	font:15px/1.5 system-ui,-apple-system,sans-serif; color:var(--text); background:var(--bg);
+}
+@media(prefers-color-scheme:dark){
+	:root {--bg:#101a21; --paper:#172630; --text:#dce8ee; --soft:#9fb5c1; --line:#2b414d; --accent:#73dfbe; --tint:#163e36; --blue:#87c6fb; --warn:#ffc680; --wash:#412e1f}
+}
+* {box-sizing:border-box}
+body,h1,h2,p {margin:0}
+.wrap {width:min(1190px,94%); margin:auto}
+.flex,.brand,nav,.tags {display:flex; align-items:center; gap:10px}
+.flex {justify-content:space-between}
+header {background:var(--paper); border-bottom:1px solid var(--line); padding:15px 0}
+.brand {font-size:21px; font-weight:750; letter-spacing:-.8px}
+svg {color:#09836b}
+h1 {font-size:clamp(23px,3vw,32px); line-height:1.2; letter-spacing:-1px}
+.title {margin:32px 0 22px}
+small,#help,#sync,.muted,summary p {font-size:13px; color:var(--soft); font-weight:450}
+#help {margin:18px 0 44px; max-width:90ch}
+#alert:not(:empty),.warning {padding:10px 14px; color:var(--warn); background:var(--wash); border-radius:10px; margin:10px 0; font-size:14px}
+button,input {font:inherit; color:inherit; border:1px solid transparent; border-radius:9px; background:none; min-height:40px}
+button,summary {cursor:pointer}
+button {font-weight:600; padding:6px 12px; color:var(--soft); font-size:14px}
+button:hover,summary:hover {background:var(--bg); color:var(--text)}
+button[aria-pressed=true] {color:var(--accent); background:var(--tint)}
+:focus-visible {outline:3px solid var(--blue); outline-offset:1px}
+#clusters {gap:4px; flex-wrap:wrap}
+#clusters button {border-radius:30px}
+#clusters button[aria-pressed=true] {color:var(--text); background:var(--paper); border-color:var(--line); box-shadow:0 1px 4px #2030440d}
+.dot {display:inline-block; width:8px; height:8px; background:var(--accent); border-radius:100%; margin-right:7px}
+.dot.old {background:var(--warn)}
+#metrics {display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin:18px 0 28px}
+#metrics button,.box,.empty {border:1px solid var(--line); background:var(--paper); border-radius:14px; box-shadow:0 2px 3px #23374404}
+#metrics button {padding:16px 20px; text-align:left; font-weight:500}
+#metrics button:hover,#metrics button[aria-pressed=true] {border-color:var(--accent)}
+#metrics button[aria-pressed=true] {box-shadow:inset 0 -3px var(--accent)}
+#metrics b {font-size:30px; color:var(--text); line-height:1.3; letter-spacing:-1px; display:block; margin-top:4px}
+#metrics .attention b,.warn {color:var(--warn)}
+:root {--danger:#af3029; --rose:#fff1ed; --running:#13886e; --waiting:#6398cd; --stopped:#e75948}
+@media(prefers-color-scheme:dark){
+	:root {--danger:#ffa494; --rose:#38262a; --running:#44bb99; --waiting:#6497c7; --stopped:#fa8172}
+}
+#metrics .attention,.urgent.box {border-color:var(--stopped); background:var(--rose)}
+#metrics .attention b,.urgent h2,.hot,.row .warn {color:var(--danger)}
+#board {display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:14px; align-items:start; margin-bottom:12px}
+#board .box {padding:18px 20px}
+#board h2 {font-size:17px}
+.legend,.totals {display:flex; align-items:center; justify-content:flex-end; gap:12px; font-size:12px; font-weight:600}
+.legend {margin:12px 0; color:var(--soft)}
+.legend span:before {content:''; width:9px; height:9px; border-radius:2px; display:inline-block; margin-right:5px}
+.series0,.legend span:first-child:before {background:var(--running); fill:var(--running)}
+.series1,.legend span:nth-child(2):before {background:var(--waiting); fill:var(--waiting)}
+.series2,.legend span:last-child:before {background:var(--stopped); fill:var(--stopped)}
+.barline {display:grid; grid-template-columns:148px minmax(32px,1fr) 84px; gap:8px; align-items:center; width:100%; color:var(--text); text-align:left; font-size:13px; padding:0 3px; font-variant-numeric:tabular-nums}
+.bars {display:block; width:100%; height:12px; background:var(--line); border-radius:4px}
+.totals {gap:0; justify-content:space-between}
+.totals b {text-align:center; width:28px}
+.incident {display:block; text-align:left; width:100%; padding:9px 3px; margin-top:5px; border-top:1px solid var(--line); border-radius:0; overflow-wrap:anywhere; color:var(--text)}
+.incident strong,.incident span {display:block}
+.incident span {font-size:13px; font-weight:normal}
+.chart details {margin-top:14px; font-size:13px; color:var(--warn); overflow-wrap:anywhere}
+.chart summary {font-weight:650; list-style:revert}
+.chart ul {padding-left:18px}
+@media(max-width:950px){
+	#board {grid-template-columns:minmax(0,1fr); gap:0}
+	#board .urgent {order:-1}
+}
+@media(max-width:580px){
+	#board .box {padding:14px 12px}
+	.barline {grid-template-columns:minmax(105px,1.6fr) minmax(32px,1fr) 63px; font-size:12px; gap:5px; padding:0; overflow-wrap:anywhere}
+	.totals b {width:21px}
+}
+.tools {gap:14px; margin-bottom:15px; flex-wrap:wrap}
+#tabs {gap:4px}
+input {border-color:var(--line); background:var(--paper); padding:6px 14px; font-size:16px; width:292px; max-width:100%}
+.empty {text-align:center; color:var(--soft); padding:48px 20px}
+.box {overflow:hidden; margin-bottom:14px}
+.cap,.row,.details {padding:16px 20px}
+.cap {background:var(--paper); flex-wrap:wrap}
+h2 {font-size:16px; letter-spacing:-.25px}
+.cap small {margin-left:10px; font-variant-numeric:tabular-nums}
+.row {display:grid; grid-template-columns:minmax(200px,1.7fr) minmax(145px,1fr) minmax(145px,.85fr) minmax(120px,.6fr); align-items:center; gap:18px; border-top:1px solid var(--line); font-size:14px}
+.row>* {min-width:0; overflow-wrap:anywhere}
+summary {list-style:none}
+summary::-webkit-details-marker {display:none}
+summary b {font-size:15px; font-weight:650}
+summary p,.row small {margin-top:4px; display:block; font-size:12px}
+summary .end:after {content:'+'; margin-left:10px; font-size:17px; color:var(--soft)}
+details[open] summary .end:after {content:'−'}
+.end {text-align:right}
+.tag {display:inline-block; color:var(--soft); background:var(--bg); font-size:12px; padding:3px 9px; border-radius:7px; font-weight:600}
+.active,.completed {color:var(--accent); background:var(--tint)}
+.blocked {color:var(--warn); background:var(--wash)}
+.details {background:var(--bg); font-size:14px; overflow-wrap:anywhere}
+.details p+p {margin-top:8px}
+progress {display:block; background:var(--line); border:none; border-radius:8px; width:100%; height:6px; accent-color:var(--accent); overflow:hidden; margin-top:7px}
+progress::-webkit-progress-bar {background:var(--line)}
+progress::-webkit-progress-value {background:var(--accent)}
+progress::-moz-progress-bar {background:var(--accent)}
+.numeric {font-variant-numeric:tabular-nums}
+@media(max-width:850px){
+	#metrics {gap:7px}
+	#metrics button {padding:12px}
+	.row {grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:13px}
+	.end {text-align:left}
+	#tabs {justify-content:space-between; width:100%}
+	input {width:100%}
+}
+@media(max-width:580px){
+	.wrap {width:92%}
+	.title {margin:20px 0 12px; display:block}
+	.title small {display:block; margin-top:5px}
+	#sync {font-size:12px; text-align:right}
+	button {font-size:13px; min-height:44px; padding:5px 7px}
+	#clusters {gap:0; justify-content:space-between}
+	#clusters button {padding:5px 6px}
+	.dot {margin-right:4px; width:6px; height:6px}
+	#metrics {grid-template-columns:repeat(6,1fr); gap:7px; margin:12px 0 15px}
+	#metrics button {grid-column:span 2; padding:10px 11px; font-size:13px; border-radius:11px}
+	#metrics button:nth-last-child(-n+2) {grid-column:span 3}
+	#metrics b {font-size:23px; margin-top:1px}
+	.tools {gap:8px}
+	.cap,.row,.details {padding:14px}
+	.cap {gap:4px}
+	.cap small {margin-left:4px; font-size:12px}
+	.row {grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; font-size:13px}
+	summary.row>:first-child,summary.row>:nth-child(2) {grid-column:1/-1}
+	summary.row {gap:8px}
+	summary b {font-size:15px}
+	.end {text-align:right}
+	#help {font-size:12px}
+}
