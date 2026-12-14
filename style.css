@@ -63,6 +63,14 @@ button[aria-pressed=true] {color:var(--accent); background:var(--tint)}
 .chart details {margin-top:14px; font-size:13px; color:var(--warn); overflow-wrap:anywhere}
 .chart summary {font-weight:650; list-style:revert}
 .chart ul {padding-left:18px}
+#board .history {grid-column:1/-1; padding:0 16px; color:var(--soft)}
+.history summary {padding:12px 0; list-style:revert; font-weight:650}
+.history summary small {display:inline-block; margin-left:8px}
+.past {display:block; width:100%; padding:10px 4px; text-align:left; border-top:1px solid var(--line); border-radius:0; overflow-wrap:anywhere}
+.past strong {display:block; color:var(--text)}
+.end .history-label {color:var(--blue); font-weight:600}
+.tag.check {color:var(--warn); background:var(--wash)}
+.tag.blocked {color:var(--danger); background:var(--rose)}
 @media(max-width:950px){
 	#board {grid-template-columns:minmax(0,1fr); gap:0}
 	#board .urgent {order:-1}

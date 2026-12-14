@@ -49,25 +49,31 @@ function overview(jobs,incomplete) {
 		return `<button data-job="${escapeHTML(j.id)}" data-origin="${j.cluster}" class="barline" aria-label="${title}: ${j.problem?'No queue data':caption}"><span>${title}</span>${text}</button>`;
 	}).join('');
 	const blocked = items.flatMap(j=>(j.runs||[]).filter(r=>r.status==='blocked').map(r=>({j,r})));
+	const historical = items.flatMap(j=>(j.runs||[]).filter(r=>r.previouslyBlocked && r.status!=='blocked').map(r=>
+		`<button class="past" data-job="${escapeHTML(j.id)}" data-origin="${j.cluster}" data-history="${r.status}"><small>${names[j.cluster]} / ${escapeHTML(j.id)} · Now ${states[r.status].toLowerCase()}</small><strong>${escapeHTML(r.name)}</strong>${r.priorReason?`<small>Past: ${escapeHTML(r.priorReason)}</small>`:''}</button>`));
+	const outdated = offline || data.error || now()-data.stamp>=300;
 	const issues = items.flatMap(j=>[...(j.notes||[]),...(j.runs||[]).filter(r=>r.status==='active' && (r.error||!r.stamp||data.stamp-r.stamp>=1800)).map(r=>`${r.name} · ${r.error?'Error in log':!r.stamp?'Log unavailable':'No log change for '+duration(data.stamp-r.stamp)}`)].map(line=>`<li>${names[j.cluster]} ${escapeHTML(j.id)} · ${escapeHTML(line)}</li>`));
 	const alerts = blocked.map(({j,r})=>`<button class="incident" data-job="${escapeHTML(j.id)}" data-origin="${j.cluster}" data-blocker="true"><small>${names[j.cluster]} / ${escapeHTML(j.id)} · ${escapeHTML(j.node)} · ${r.attempts} attempts</small><strong>${escapeHTML(r.name)}</strong><span>${escapeHTML(r.last||'No cause reported')}</span></button>`).join('');
 	el('board').innerHTML = `<div class="box chart"><div class="flex"><h2>By allocation</h2><small>Experiment counts</small></div>
 		<div class="legend"><span>Active</span><span>Queued</span><span>Blocked</span></div>${bars||'<p>No allocations reported.</p>'}
-		${issues.length?`<details><summary>Other issues to check · ${issues.length}</summary><ul>${issues.join('')}</ul></details>`:''}</div>
-		<div class="box blockers ${blocked.length?'urgent':''}"><h2>Blocked · ${blocked.length}${incomplete?' (partial)':''}</h2>${alerts||`<p>${incomplete?'Queue coverage incomplete.':'No blocked experiments reported.'}</p>`}</div>`;
+		${issues.length?`<details open><summary>${outdated?'Last known issues':'Current issues to check'} · ${issues.length}</summary><ul>${issues.join('')}</ul></details>`:''}</div>
+		<div class="box blockers ${blocked.length?'urgent':''}"><h2>${outdated?'Blocked at last update':'Currently blocked'} · ${blocked.length}${incomplete?' (partial)':''}</h2>${alerts||`<p>${incomplete?'Queue coverage incomplete.':'No blocked experiments reported.'}</p>`}</div>
+		${historical.length?`<details class="box history" ${opened.has('history')?'open':''}><summary>Previously blocked · ${historical.length} <small>Not in the blocked count</small></summary>${historical.join('')}</details>`:''}`;
 }
 
 function experiment(j,r) {
 	const id = escapeHTML(`${j.cluster}/${j.id}/${r.name}`);
-	const age = r.stamp ? now()-r.stamp : null;
+	const age = r.stamp ? data.stamp-r.stamp : null;
 	const recent = age == null ? 'No worker log time' : `Log ${duration(age)} ago`;
 	const active = r.status==='active';
 	const note = r.error ? 'Error in log' : age>=1800 ? 'Quiet log' : states[r.status];
 	const gpu = r.devices?.length ? `Local GPU ${r.devices.join(', ')}` : 'GPU unknown';
 	const label = j.stale ? 'Last known' : note;
-	const tag = `<span class="tag ${j.stale||r.error||age>=1800?'blocked':r.status}">${label}</span>`;
+	const past = r.previouslyBlocked && r.status!=='blocked';
+	const tag = `<span class="tag ${j.stale||r.error||age>=1800?'check':r.status}">${label}</span>${past?'<small class="history-label">Previously blocked</small>':''}`;
 	const attempts = r.attempts == null ? 'Verified by queue' : `Attempts: ${r.attempts} · retries: ${r.retries} · moved to back: ${r.rotations}`;
-	const latest = r.last ? `<p>Previous attempt: ${escapeHTML(r.last)}</p>` : '';
+	const prior = past && r.priorReason ? `<p>Previous block: ${escapeHTML(r.priorReason)}</p>` : '';
+	const latest = prior + (r.last && r.last!==r.priorReason ? `<p>${r.status==='blocked'?'Current blocker':'Previous attempt'}: ${escapeHTML(r.last)}</p>` : '');
 	return `<details data-id="${id}" ${opened.has(id)?'open':''}>
 		<summary class="row">
 			<div><b>${escapeHTML(r.name)}</b><p>${active?gpu:attempts}</p></div>
@@ -159,7 +165,8 @@ el('content').addEventListener('click',event=>{
 	const action = button.dataset;
 	if (action.job) {
 		cluster=action.origin;
-		view=action.blocker?'runs':'jobs';
+		view=action.blocker||action.history?'runs':'jobs';
+		if (action.history) state=action.history;
 		if (action.blocker) state='blocked';
 		el('filter').value=action.job;
 		render();
@@ -173,6 +180,11 @@ el('content').addEventListener('click',event=>{
 	else if (action.metric) {state=action.metric; view='runs';}
 	render();
 });
+el('board').addEventListener('toggle',event=>{
+	if (!event.target.matches('.history')) return;
+	if (event.target.open) opened.add('history');
+	else opened.delete('history');
+},true);
 el('rows').addEventListener('toggle',event=>{
 	const detail = event.target;
 	if (detail.open) opened.add(detail.dataset.id);
