@@ -1,11 +1,11 @@
 // Expdash client. Only cached snapshots are requested; no browser input reaches Slurm.
-// Last modified: 2026-12-14
+// Last modified: 2026-12-21
 
 'use strict';
 const el = id => document.getElementById(id);
-const names = {all:'All', owl:'OWL', falcon:'Falcon', tinkercliffs:'TinkerCliffs'};
+const names = {all:'All', owl:'OWL', falcon:'Falcon', tinkercliffs:'TinkerCliffs', gcloud:'GCloud'};
 const states = {active:'Active', queued:'Queued', blocked:'Blocked', completed:'Completed'};
-const views = {runs:'Experiments', cards:'GPUs', jobs:'Allocations'};
+const views = {runs:'Experiments', cards:'GPUs', jobs:'Resources'};
 const escapeHTML = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]));
 const now = () => Math.floor(Date.now()/1000);
 const clock = stamp => new Date(stamp*1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
@@ -17,6 +17,12 @@ const key = local && (location.hash.slice(1) || sessionStorage.getItem('expdash'
 if (local && location.hash) {
 	sessionStorage.setItem('expdash',key);
 	history.replaceState(null,'','/');
+}
+
+// Use the same public instance names in the chart, alerts and details, without exposing SSH aliases.
+function resourceName(j, separator=' ') {
+	if (j.cluster==='gcloud') return `GCloud Instance ${j.id}`;
+	return `${names[j.cluster] ?? 'Cluster'}${separator}${j.id}`;
 }
 
 function duration(seconds) {
@@ -42,7 +48,7 @@ function overview(jobs,incomplete) {
 	const max = Math.max(1,...items.map(j=>counts(j).reduce((a,b)=>a+b,0)));
 	const bars = items.map(j=>{
 		const nums = counts(j);
-		const title = `${names[j.cluster]} ${escapeHTML(j.id)}`;
+		const title = escapeHTML(resourceName(j));
 		const caption = `${nums[0]} active, ${nums[1]} queued, ${nums[2]} blocked`;
 		const segments = nums.map((n,i)=>`<rect x="${100*nums.slice(0,i).reduce((a,b)=>a+b,0)/max}%" width="${100*n/max}%" height="12" class="series${i}"/>`).join('');
 		const text = j.problem?'No queue data':`<svg class="bars" aria-hidden="true">${segments}</svg><span class="totals"><b>${nums[0]}</b><b>${nums[1]}</b><b class="${nums[2]?'hot':''}">${nums[2]}</b></span>`;
@@ -50,12 +56,12 @@ function overview(jobs,incomplete) {
 	}).join('');
 	const blocked = items.flatMap(j=>(j.runs||[]).filter(r=>r.status==='blocked').map(r=>({j,r})));
 	const historical = items.flatMap(j=>(j.runs||[]).filter(r=>r.previouslyBlocked && r.status!=='blocked').map(r=>
-		`<button class="past" data-job="${escapeHTML(j.id)}" data-origin="${j.cluster}" data-history="${r.status}"><small>${names[j.cluster]} / ${escapeHTML(j.id)} · Now ${states[r.status].toLowerCase()}</small><strong>${escapeHTML(r.name)}</strong>${r.priorReason?`<small>Past: ${escapeHTML(r.priorReason)}</small>`:''}</button>`));
+		`<button class="past" data-job="${escapeHTML(j.id)}" data-origin="${j.cluster}" data-history="${r.status}"><small>${escapeHTML(resourceName(j,' / '))} · Now ${states[r.status].toLowerCase()}</small><strong>${escapeHTML(r.name)}</strong>${r.priorReason?`<small>Past: ${escapeHTML(r.priorReason)}</small>`:''}</button>`));
 	const outdated = offline || data.error || now()-data.stamp>=300;
-	const issues = items.flatMap(j=>[...(j.notes||[]),...(j.runs||[]).filter(r=>r.status==='active' && (r.error||!r.stamp||data.stamp-r.stamp>=1800)).map(r=>`${r.name} · ${r.error?'Error in log':!r.stamp?'Log unavailable':'No log change for '+duration(data.stamp-r.stamp)}`)].map(line=>`<li>${names[j.cluster]} ${escapeHTML(j.id)} · ${escapeHTML(line)}</li>`));
-	const alerts = blocked.map(({j,r})=>`<button class="incident" data-job="${escapeHTML(j.id)}" data-origin="${j.cluster}" data-blocker="true"><small>${names[j.cluster]} / ${escapeHTML(j.id)} · ${escapeHTML(j.node)} · ${r.attempts} attempts</small><strong>${escapeHTML(r.name)}</strong><span>${escapeHTML(r.last||'No cause reported')}</span></button>`).join('');
-	el('board').innerHTML = `<div class="box chart"><div class="flex"><h2>By allocation</h2><small>Experiment counts</small></div>
-		<div class="legend"><span>Active</span><span>Queued</span><span>Blocked</span></div>${bars||'<p>No allocations reported.</p>'}
+	const issues = items.flatMap(j=>[...(j.notes||[]),...(j.runs||[]).filter(r=>r.status==='active' && (r.error||!r.stamp||data.stamp-r.stamp>=1800)).map(r=>`${r.name} · ${r.error?'Error in log':!r.stamp?'Log unavailable':'No log change for '+duration(data.stamp-r.stamp)}`)].map(line=>`<li>${escapeHTML(resourceName(j))} · ${escapeHTML(line)}</li>`));
+	const alerts = blocked.map(({j,r})=>`<button class="incident" data-job="${escapeHTML(j.id)}" data-origin="${j.cluster}" data-blocker="true"><small>${escapeHTML(resourceName(j,' / '))}${j.cluster==='gcloud'?'':' · '+escapeHTML(j.node)} · ${r.attempts==null?'Queue reported a failure':r.attempts+' attempts'}</small><strong>${escapeHTML(r.name)}</strong><span>${escapeHTML(r.last||'No cause reported')}</span></button>`).join('');
+	el('board').innerHTML = `<div class="box chart"><div class="flex"><h2>By allocation or instance</h2><small>Experiment counts</small></div>
+		<div class="legend"><span>Active</span><span>Queued</span><span>Blocked</span></div>${bars||'<p>No resources reported.</p>'}
 		${issues.length?`<details open><summary>${outdated?'Last known issues':'Current issues to check'} · ${issues.length}</summary><ul>${issues.join('')}</ul></details>`:''}</div>
 		<div class="box blockers ${blocked.length?'urgent':''}"><h2>${outdated?'Blocked at last update':'Currently blocked'} · ${blocked.length}${incomplete?' (partial)':''}</h2>${alerts||`<p>${incomplete?'Queue coverage incomplete.':'No blocked experiments reported.'}</p>`}</div>
 		${historical.length?`<details class="box history" ${opened.has('history')?'open':''}><summary>Previously blocked · ${historical.length} <small>Not in the blocked count</small></summary>${historical.join('')}</details>`:''}`;
@@ -71,7 +77,7 @@ function experiment(j,r) {
 	const label = j.stale ? 'Last known' : note;
 	const past = r.previouslyBlocked && r.status!=='blocked';
 	const tag = `<span class="tag ${j.stale||r.error||age>=1800?'check':r.status}">${label}</span>${past?'<small class="history-label">Previously blocked</small>':''}`;
-	const attempts = r.attempts == null ? 'Verified by queue' : `Attempts: ${r.attempts} · retries: ${r.retries} · moved to back: ${r.rotations}`;
+	const attempts = r.attempts == null ? (r.status==='completed'?'Verified by queue':'Attempt history unavailable') : `Attempts: ${r.attempts} · retries: ${r.retries} · moved to back: ${r.rotations}`;
 	const prior = past && r.priorReason ? `<p>Previous block: ${escapeHTML(r.priorReason)}</p>` : '';
 	const latest = prior + (r.last && r.last!==r.priorReason ? `<p>${r.status==='blocked'?'Current blocker':'Previous attempt'}: ${escapeHTML(r.last)}</p>` : '');
 	return `<details data-id="${id}" ${opened.has(id)?'open':''}>
@@ -101,30 +107,36 @@ function cards(j) {
 
 function allocation(j,runs) {
 	const pending = j.state==='PENDING';
-	const right = pending ? 'Waiting for resources' : `${j.gpus??'?'} GPUs · ${duration(j.left)} left`;
+	const cloud = j.cluster==='gcloud';
+	const right = cloud ? (j.gpus==null?'GPU count unavailable':`${j.gpus} GPUs`) : pending ? 'Waiting for resources' : `${j.gpus??'?'} GPUs · ${duration(j.left)} left`;
 	const details = j.problem || j.notes?.join(' · ') || (pending?'Waiting for allocation':`${j.runs?.filter(r=>r.status==='active').length??0} active experiments`);
 	let body;
 	if (view==='runs') body = runs.map(r=>experiment(j,r)).join('');
 	if (view==='cards') body = cards(j);
 	if (view==='jobs') {
-		body = `<div class="row"><div>${escapeHTML(j.name)}</div><div>${escapeHTML(j.state)}</div><div>${pending?'Not started':duration(j.elapsed)+' elapsed'}</div><div>${escapeHTML(details)}</div></div>`;
+		const timing = cloud ? (j.stamp?'Sampled '+clock(j.stamp):'No sample') : pending?'Not started':duration(j.elapsed)+' elapsed';
+		body = `<div class="row"><div>${escapeHTML(j.name)}</div><div>${escapeHTML(j.state)}</div><div>${timing}</div><div>${escapeHTML(j.stale&&!j.stamp?'No data':details)}</div></div>`;
 		body += (j.runs||[]).filter(r=>r.status!=='completed').map(r=>experiment(j,r)).join('');
 	}
-	return `<section class="box"><div class="cap flex"><h2>${escapeHTML(pending?'Pending':j.node)} <small>${names[j.cluster]} / ${escapeHTML(j.id)}</small></h2>
+	const heading = cloud ? escapeHTML(resourceName(j)) : `${escapeHTML(pending?'Pending':j.node)} <small>${escapeHTML(resourceName(j,' / '))}</small>`;
+	return `<section class="box"><div class="cap flex"><h2>${heading}</h2>
 		<span class="${j.stale?'warn':'muted'}">${j.stale?'Last known · ':''}${right}</span></div>${body}</section>`;
 }
 
 function render() {
 	if (!data?.clusters) return;
 	const clusters = Object.entries(data.clusters).filter(([k])=>cluster==='all'||cluster===k);
-	const jobs = clusters.flatMap(([,s])=>s.jobs.map(j=>({...j,stale:!!s.error})));
+	const jobs = clusters.flatMap(([,s])=>s.jobs.map(j=>({...j,stale:!!s.error||!!j.stale})));
 	const fresh = jobs.filter(j=>!j.stale);
 	const all = fresh.flatMap(j=>j.runs||[]);
 	const total = fresh.filter(j=>j.state!=='PENDING').reduce((sum,j)=>sum+(j.gpus||0),0);
 	const missing = clusters.filter(([,s])=>s.error);
-	const incomplete = missing.length>0 || fresh.some(j=>j.gpus&&j.problem);
-	const warnings = missing.map(([k,s])=>`${names[k]} unavailable${s.stamp?' · last snapshot '+clock(s.stamp):''}. Excluded from totals.`);
-	if (fresh.some(j=>j.problem && j.gpus)) warnings.push('Some GPU allocations have no queue details. See Allocations.');
+	const unavailable = jobs.filter(j=>j.cluster==='gcloud' && j.stale);
+	const incomplete = missing.length>0 || unavailable.length>0 || fresh.some(j=>j.problem || (j.cluster==='gcloud' && j.gpus==null));
+	const warnings = missing.map(([k,s])=>`${names[k] ?? 'Cluster'} unavailable${s.stamp?' · last snapshot '+clock(s.stamp):''}. Excluded from totals.`);
+	for (const j of unavailable) warnings.push(`${resourceName(j)} unavailable${j.stamp?' · last sample '+clock(j.stamp):''}. Excluded from totals.`);
+	for (const j of fresh.filter(j=>j.cluster==='gcloud' && j.gpus==null)) warnings.push(`${resourceName(j)} GPU readings unavailable.`);
+	if (fresh.some(j=>j.problem)) warnings.push('Some queue details are unavailable. See Resources.');
 	const age = now()-data.stamp;
 	if (offline || data.error || age>=300) warnings.unshift(`${age>=600?'Publisher offline or delayed':age>=300?'Stale snapshot':'Refresh failed'} · Last snapshot ${duration(age)} ago. Counts and blockers are last known, not live.`);
 	el('sync').textContent = `${offline||data.error||age>=300?'Last seen':'Updated'} ${new Date(data.stamp*1000).toLocaleString()}`;
@@ -133,17 +145,22 @@ function render() {
 	el('alert').textContent = warnings.join(' ');
 	el('content').hidden = false;
 	el('loading').hidden = true;
-	el('clusters').innerHTML = Object.entries(names).map(([id,name])=>button('cluster',id,(id==='all'?'':`<i class="dot ${data.clusters[id]?.error?'old':''}"></i>`)+name,id===cluster)).join('');
-	el('metrics').innerHTML = Object.entries({...states,cards:'Allocated GPUs'}).map(([id,label])=>{
+	el('clusters').innerHTML = Object.entries(names).filter(([id])=>id==='all'||data.clusters[id]).map(([id,name])=>{
+		const source = data.clusters[id];
+		const partial = source?.error || source?.jobs.some(j=>j.stale||j.problem);
+		return button('cluster',id,(id==='all'?'':`<i class="dot ${partial?'old':''}"></i>`)+name,id===cluster);
+	}).join('');
+	el('metrics').innerHTML = Object.entries({...states,cards:'GPUs'}).map(([id,label])=>{
 		const n = id==='cards'?total:all.filter(r=>r.status===id).length;
-		const number = missing.length===clusters.length?'—':n+(incomplete?'*':'');
+		const number = !fresh.length && incomplete ? '—' : n+(incomplete?'*':'');
 		return button('metric',id,`${label}<b>${number}</b>`,view==='runs'?id===state:id===view,id==='blocked'&&n?'attention':'');
 	}).join('');
 	el('tabs').innerHTML = Object.entries(views).map(([id,label])=>button('view',id,label,id===view)).join('');
 	const term = el('filter').value.trim().toLowerCase();
 	const sections = [];
 	for (const j of jobs) {
-		const match = [j.name,j.id,j.node,j.cluster].join(' ').toLowerCase().includes(term);
+		const query = j.cluster==='gcloud' ? term.replace(/^(?:[\w-]+-)?instance-([1-4])$/, 'instance $1') : term;
+		const match = [j.name,j.id,j.node,j.cluster,resourceName(j)].join(' ').toLowerCase().includes(query);
 		const runs = (j.runs||[]).filter(r=>match||r.name.toLowerCase().includes(term));
 		if (!match&&!runs.length) continue;
 		if (view==='cards'&&(j.state==='PENDING'||!j.gpus)) continue;
@@ -153,9 +170,9 @@ function render() {
 	}
 	el('rows').innerHTML = sections.join('')||`<div class="empty">${incomplete?'No matching records available. Some clusters could not be reached.':term?'No matches. Try another job, experiment or node.':view==='runs'?`No ${states[state].toLowerCase()} experiments reported for this selection.`:'No matching allocations.'}</div>`;
 	el('help').textContent = {
-		runs:'Active means claimed by a queue, not verified progress. Bars show the last reported counter, not full-run progress. Quiet means no worker log change in 30 minutes. Expand a run for attempt details. Completed counts cover current allocations only.',
-		cards:'GPU numbers are local to each allocation; host numbers are physical devices. '+(data.probes?'Telemetry is sampled once per minute where access permits. Missing readings do not mean idle.':'Telemetry probes are disabled.'),
-		jobs:'Slurm reports reserved resources, not experiment progress. Pending allocations are separate from queued experiments.'
+		runs:'Active means claimed by a queue, not verified progress. Bars show the last reported counter, not full-run progress. Quiet means no worker log change in 30 minutes. Expand a run for attempt details. Completed counts cover the queues being monitored.',
+		cards:'GPU numbers are local to each allocation or instance; host numbers are physical devices. '+(data.probes?'Telemetry is sampled once per minute where access permits. Missing readings do not mean idle.':'Telemetry probes are disabled.'),
+		jobs:'Slurm reports reserved resources. GCloud shows individual instances, not Slurm allocations. Pending allocations are separate from queued experiments.'
 	}[view];
 }
 
@@ -168,7 +185,7 @@ el('content').addEventListener('click',event=>{
 		view=action.blocker||action.history?'runs':'jobs';
 		if (action.history) state=action.history;
 		if (action.blocker) state='blocked';
-		el('filter').value=action.job;
+		el('filter').value=action.origin==='gcloud'?resourceName({cluster:action.origin,id:action.job}):action.job;
 		render();
 		el('tabs').scrollIntoView({block:'start'});
 		return;
