@@ -1,5 +1,5 @@
 // Expdash client. Only cached snapshots are requested; no browser input reaches Slurm.
-// Last modified: 2026-12-21
+// Last modified: 2027-01-02
 
 'use strict';
 const el = id => document.getElementById(id);
@@ -21,7 +21,7 @@ if (local && location.hash) {
 
 // Use the same public instance names in the chart, alerts and details, without exposing SSH aliases.
 function resourceName(j, separator=' ') {
-	if (j.cluster==='gcloud') return `GCloud Instance ${j.id}`;
+	if (j.cluster==='gcloud') return `instance-${j.id}`;
 	return `${names[j.cluster] ?? 'Cluster'}${separator}${j.id}`;
 }
 
@@ -157,10 +157,11 @@ function render() {
 	}).join('');
 	el('tabs').innerHTML = Object.entries(views).map(([id,label])=>button('view',id,label,id===view)).join('');
 	const term = el('filter').value.trim().toLowerCase();
+	const instance = term.match(/^(?:(?:gcloud |[\w-]+-)?instance|gci)[ -](\d+)$/);
 	const sections = [];
 	for (const j of jobs) {
-		const query = j.cluster==='gcloud' ? term.replace(/^(?:[\w-]+-)?instance-([1-4])$/, 'instance $1') : term;
-		const match = [j.name,j.id,j.node,j.cluster,resourceName(j)].join(' ').toLowerCase().includes(query);
+		const match = j.cluster==='gcloud' && instance ? String(j.id)===instance[1] :
+			[j.name,j.id,j.node,j.cluster,resourceName(j)].join(' ').toLowerCase().includes(term);
 		const runs = (j.runs||[]).filter(r=>match||r.name.toLowerCase().includes(term));
 		if (!match&&!runs.length) continue;
 		if (view==='cards'&&(j.state==='PENDING'||!j.gpus)) continue;
